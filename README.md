@@ -1,6 +1,6 @@
 # ARIA — Adaptive Responsive Intelligent Assistant
 
-A full-stack AI assistant with adaptive tone-aware responses, built with React, Node.js, and Groq API.
+A friendly and intelligent AI assistant designed to help with questions, productivity, creativity, and everyday conversations through a natural and interactive experience.
 ---
 
 ## Features
@@ -111,3 +111,6 @@ In **Auto Mode**, ARIA detects your tone and adapts:
 - ✌️ Casual → Chill and natural
 - 🔍 Curious → Enthusiastic and thorough
 - 🚫 Rude/Obscene → Firmly declines disrespect
+
+
+
