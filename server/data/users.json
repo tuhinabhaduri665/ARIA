@@ -1,0 +1,17 @@
+[
+  {
+    "id": "a33d7726-87cc-4e9c-a374-ec847e89e367",
+    "username": "janesmith",
+    "email": "janesmith@yahoo.com",
+    "fullName": "Jane Smith",
+    "password": "$2a$12$mWSsADB1qzRf4Chl2QUea.1WB0Rj24cdpfSW.Nejf.3uFqm6tqZSi",
+    "createdAt": "2026-06-17T07:03:41.446Z",
+    "preferences": {
+      "theme": "dark",
+      "model": "aria-pro",
+      "voice": "default",
+      "autoMode": true
+    },
+    "conversations": []
+  }
+]
