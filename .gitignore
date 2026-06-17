@@ -2,7 +2,7 @@ node_modules/
 client/node_modules/
 .env
 server/uploads/
-server/data/users.json
+
 dist/
 client/dist/
 *.log
