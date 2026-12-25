@@ -22,14 +22,14 @@ const ARIA_MODELS = {
     systemBoost: 'You are highly capable of nuanced reasoning and deep analysis. '
   },
   'aria-ultra': {
-    model: 'qwen/qwen3-32b',
+    model: 'qwen/qwen3.8-27b',
     label: 'ARIA Ultra',
     description: 'Deep reasoning with extended context',
     maxTokens: 4096,
     systemBoost: 'You excel at multi-step reasoning, long-form analysis, and detailed explanations. '
   },
   'aria-omega': {
-    model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    model: 'openai/gpt-oss-120b',
     label: 'ARIA Omega',
     description: 'Cutting-edge intelligence for elite tasks',
     maxTokens: 8192,
