@@ -90,13 +90,13 @@ router.post('/analyze', authenticateToken, async (req, res) => {
     const { fileContent, fileName, fileType, userPrompt, model = 'aria-pro' } = req.body;
 
     const modelMap = {
-      'aria-lite':  'llama-3.1-8b-instant',
-      'aria-pro':   'llama-3.3-70b-versatile',
-      'aria-ultra': 'qwen/qwen3-32b',
-      'aria-omega': 'meta-llama/llama-4-scout-17b-16e-instruct'
+      'aria-lite':  'openai/gpt-oss-20b',
+      'aria-pro':   'openai/gpt-oss-120b',
+      'aria-ultra': 'qwen/qwen3.8-27b',
+      'aria-omega': 'openai/gpt-oss-120b'
     };
 
-    const groqModel = modelMap[model] || 'llama3-70b-8192';
+    const groqModel = modelMap[model] || 'openai/gpt-oss-120b';
 
     const systemPrompt = `You are ARIA, an intelligent file analyzer. Analyze the provided file content and respond to the user's request about it. Be thorough, insightful, and helpful.`;
 

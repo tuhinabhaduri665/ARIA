@@ -8,14 +8,14 @@ const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 // ARIA model configurations — updated June 2026
 const ARIA_MODELS = {
   'aria-lite': {
-    model: 'llama-3.1-8b-instant',
+    model: 'openai/gpt-oss-20b',
     label: 'ARIA Lite',
     description: 'Fast & efficient for everyday tasks',
     maxTokens: 1024,
     systemBoost: ''
   },
   'aria-pro': {
-    model: 'llama-3.3-70b-versatile',
+    model: 'openai/gpt-oss-120b',
     label: 'ARIA Pro',
     description: 'Balanced power for complex conversations',
     maxTokens: 2048,

@@ -15,10 +15,10 @@ router.post('/', authenticateToken, async (req, res) => {
     }
 
     const modelMap = {
-      'aria-lite':  'llama-3.1-8b-instant',
-      'aria-pro':   'llama-3.3-70b-versatile',
-      'aria-ultra': 'qwen/qwen3-32b',
-      'aria-omega': 'meta-llama/llama-4-scout-17b-16e-instruct'
+      'aria-lite':  'openai/gpt-oss-20b',
+      'aria-pro':   'openai/gpt-oss-120b',
+      'aria-ultra': 'qwen/qwen3.8-27b',
+      'aria-omega': 'openai/gpt-oss-120b'
     };
     const groqModel = modelMap[model] || 'mixtral-8x7b-32768';
 
