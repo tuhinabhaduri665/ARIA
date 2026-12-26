@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { X, Image, Wand2, Download, Loader2, RefreshCw } from 'lucide-react'
 import { generateImage } from '../../api/chat'
+import { API_BASE } from '../../api/client'
 import { useStore } from '../../store/useStore'
 import toast from 'react-hot-toast'
 import clsx from 'clsx'
@@ -41,9 +42,9 @@ export default function ImageModal({ onClose, onSend }) {
         width: size.w,
         height: size.h,
       })
-      setImageUrl(data.imageUrl)
+      setImageUrl(API_BASE + data.imageUrl)
     } catch (err) {
-      toast.error('Image generation failed')
+      toast.error(err.response?.data?.error || 'Image generation failed')
     } finally {
       setLoading(false)
     }
@@ -51,17 +52,25 @@ export default function ImageModal({ onClose, onSend }) {
 
   const handleSendToChat = () => {
     if (!imageUrl) return
-    onSend(`I generated this image:\n\n![Generated Image](${imageUrl})\n\n**Prompt:** ${prompt}`)
+    onSend(`I generated an image. Prompt: ${prompt}`, {
+      isImage: true, url: imageUrl, originalName: 'generated image', generated: true
+    })
     onClose()
     toast.success('Image sent to chat!')
   }
 
-  const handleDownload = () => {
-    const a = document.createElement('a')
-    a.href = imageUrl
-    a.download = `aria-image-${Date.now()}.jpg`
-    a.target = '_blank'
-    a.click()
+  const handleDownload = async () => {
+    try {
+      const res = await fetch(imageUrl)
+      if (!res.ok) throw new Error()
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(await res.blob())
+      a.download = `aria-image-${Date.now()}.jpg`
+      a.click()
+      URL.revokeObjectURL(a.href)
+    } catch {
+      toast.error('Download failed')
+    }
   }
 
   return (
@@ -92,7 +101,7 @@ export default function ImageModal({ onClose, onSend }) {
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto custom-scroll">
           {/* Prompt */}
           <div>
             <label className={clsx('block text-sm font-medium mb-2', isLight ? 'text-slate-700' : 'text-slate-300')}>
@@ -183,6 +192,7 @@ export default function ImageModal({ onClose, onSend }) {
                     alt={prompt}
                     className="w-full rounded-xl"
                     onLoad={() => setImageLoaded(true)}
+                    onError={() => { setImageUrl(null); toast.error('Image generation failed. Try again.') }}
                   />
                   {imageLoaded && (
                     <div className="flex gap-2 p-3">

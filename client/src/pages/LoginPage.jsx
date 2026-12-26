@@ -91,6 +91,12 @@ export default function LoginPage() {
             <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 flex items-center justify-center gap-2 mt-2">
               {loading ? <><Loader2 size={18} className="animate-spin" /> Signing in...</> : 'Sign In'}
             </button>
+
+            <div className="text-center">
+              <Link to="/forgot-password" className="text-sm text-aria-400 hover:text-aria-300 font-medium transition-colors">
+                Forgot password?
+              </Link>
+            </div>
           </form>
 
           <div className="mt-6 text-center text-sm text-slate-400">

@@ -4,7 +4,8 @@ import {
   Send, Paperclip, Mic, MicOff, Image, Search,
   X, FileText, StopCircle
 } from 'lucide-react'
-import { uploadFile } from '../../api/chat'
+import { uploadFile, transcribe } from '../../api/chat'
+import { prepareImage } from '../../utils/image'
 import { useStore } from '../../store/useStore'
 import toast from 'react-hot-toast'
 import clsx from 'clsx'
@@ -42,9 +43,10 @@ export default function ChatInput({ onSend, disabled, theme, onOpenImage, onOpen
     setUploading(true)
     try {
       const formData = new FormData()
-      formData.append('file', file)
+      const image = file.type.startsWith('image/') ? await prepareImage(file) : null
+      formData.append('file', image ? image.upload : file)
       const { data } = await uploadFile(formData)
-      setAttachedFile(data.file)
+      setAttachedFile({ ...data.file, url: image?.thumbnail })
       toast.success(`Attached: ${file.name}`)
     } catch (err) {
       toast.error(err.response?.data?.error || 'Upload failed')
@@ -60,43 +62,38 @@ export default function ChatInput({ onSend, disabled, theme, onOpenImage, onOpen
     if (file) handleFileUpload(file)
   }, [])
 
-  const toggleVoice = () => {
-    if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-      toast.error('Voice input not supported in this browser')
-      return
+  // Records audio and transcribes it on the server, so it works beyond Chrome
+  const toggleVoice = async () => {
+    if (isListening) return recognitionRef.current?.stop()
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      return toast.error('Voice input not supported in this browser')
     }
-
-    if (isListening) {
-      recognitionRef.current?.stop()
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } catch {
+      return toast.error('Microphone blocked. Allow it in your browser settings.')
+    }
+    const recorder = new MediaRecorder(stream)
+    const chunks = []
+    const timeout = setTimeout(() => recorder.state === 'recording' && recorder.stop(), 60000)
+    recorder.ondataavailable = (e) => chunks.push(e.data)
+    recorder.onstop = async () => {
+      clearTimeout(timeout)
+      stream.getTracks().forEach((t) => t.stop())
       setIsListening(false)
-      return
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-    const recognition = new SpeechRecognition()
-    recognition.continuous = false
-    recognition.interimResults = true
-    recognition.lang = 'en-US'
-
-    recognition.onresult = (event) => {
-      let transcript = ''
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript
+      try {
+        const form = new FormData()
+        form.append('audio', new Blob(chunks, { type: recorder.mimeType }), 'speech')
+        const { data } = await transcribe(form)
+        if (data.text) setText((t) => `${t} ${data.text}`.trim())
+        else toast.error("Didn't catch that")
+      } catch (err) {
+        toast.error(err.response?.data?.error || 'Transcription failed')
       }
-      setText(transcript)
     }
-
-    recognition.onend = () => {
-      setIsListening(false)
-    }
-
-    recognition.onerror = (e) => {
-      setIsListening(false)
-      if (e.error !== 'aborted') toast.error('Voice recognition error')
-    }
-
-    recognitionRef.current = recognition
-    recognition.start()
+    recognitionRef.current = recorder
+    recorder.start()
     setIsListening(true)
   }
 
@@ -116,7 +113,7 @@ export default function ChatInput({ onSend, disabled, theme, onOpenImage, onOpen
               'flex items-center gap-3 px-3 py-2.5 rounded-xl border',
               isLight ? 'bg-slate-50 border-slate-200' : 'bg-white/5 border-white/10'
             )}>
-              {attachedFile.isImage ? (
+              {attachedFile.url ? (
                 <img src={attachedFile.url} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
               ) : (
                 <div className="w-10 h-10 rounded-lg bg-aria-500/15 flex items-center justify-center flex-shrink-0">
@@ -193,9 +190,9 @@ export default function ChatInput({ onSend, disabled, theme, onOpenImage, onOpen
             }
           </button>
           <input ref={fileInputRef} type="file"
-            accept="image/*,.txt,.md,.json,.pdf,.csv,.js,.jsx,.ts,.tsx,.py,.html,.css,.xml"
+            accept="image/*,.txt,.md,.json,.csv,.pdf,.js,.jsx,.ts,.tsx,.py,.html,.css,.xml"
             className="hidden"
-            onChange={(e) => handleFileUpload(e.target.files[0])}
+            onChange={(e) => { handleFileUpload(e.target.files[0]); e.target.value = '' }}
           />
 
           {/* Quick image */}

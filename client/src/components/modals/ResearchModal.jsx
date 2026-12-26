@@ -77,7 +77,7 @@ export default function ResearchModal({ onClose, onSend }) {
           </button>
         </div>
 
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto custom-scroll">
           {/* Query */}
           <div>
             <label className={clsx('block text-sm font-medium mb-2', isLight ? 'text-slate-700' : 'text-slate-300')}>

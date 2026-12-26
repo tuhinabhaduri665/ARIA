@@ -7,6 +7,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import { useStore } from '../../store/useStore'
 import toast from 'react-hot-toast'
+import { speak as speakAloud } from '../../utils/speech'
 import clsx from 'clsx'
 
 const CodeBlock = memo(({ language, children, theme }) => {
@@ -45,12 +46,7 @@ const Message = memo(({ msg, theme, isLast }) => {
     toast.success('Copied!')
   }
 
-  const speak = () => {
-    if (!window.speechSynthesis) return
-    window.speechSynthesis.cancel()
-    const utter = new SpeechSynthesisUtterance(msg.content.replace(/[#*`]/g, ''))
-    window.speechSynthesis.speak(utter)
-  }
+  const speak = () => speakAloud(msg.content, useStore.getState().selectedVoice)
 
   const stopSpeak = () => window.speechSynthesis?.cancel()
 
@@ -76,12 +72,11 @@ const Message = memo(({ msg, theme, isLast }) => {
             : isLight ? 'msg-aria light' : 'msg-aria'
         )}>
           {/* File attachment preview */}
-          {msg.file?.isImage && (
+          {msg.file?.isImage && msg.file.url && (
             <img
               src={msg.file.url}
               alt="Uploaded"
-              className="rounded-lg max-w-xs mb-2 cursor-pointer hover:opacity-90 transition-opacity"
-              onClick={() => window.open(msg.file.url, '_blank')}
+              className="rounded-lg max-w-xs mb-2"
             />
           )}
 
@@ -162,7 +157,7 @@ const TypingIndicator = ({ theme }) => (
   </motion.div>
 )
 
-export default function MessageList({ messages, isTyping, theme, bottomRef }) {
+export default function MessageList({ messages, isTyping, theme, bottomRef, onSuggest }) {
   const isLight = theme === 'light'
 
   if (messages.length === 0 && !isTyping) {
@@ -195,6 +190,7 @@ export default function MessageList({ messages, isTyping, theme, bottomRef }) {
             '🎨 Generate an image',
           ].map((s) => (
             <button key={s}
+              onClick={() => onSuggest(s)}
               className={clsx(
                 'text-xs px-3 py-2.5 rounded-xl text-left border transition-all hover:-translate-y-0.5',
                 isLight

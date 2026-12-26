@@ -2,6 +2,8 @@ const express = require('express');
 const Groq = require('groq-sdk');
 const { authenticateToken } = require('../middleware/auth');
 
+const { getModel } = require('../models');
+
 const router = express.Router();
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
@@ -14,15 +16,8 @@ router.post('/', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'Research query is required' });
     }
 
-    const modelMap = {
-      'aria-lite':  'openai/gpt-oss-20b',
-      'aria-pro':   'openai/gpt-oss-120b',
-      'aria-ultra': 'qwen/qwen3.8-27b',
-      'aria-omega': 'openai/gpt-oss-120b'
-    };
-    const groqModel = modelMap[model] || 'mixtral-8x7b-32768';
 
-    const maxTokens = depth === 'deep' ? 6000 : depth === 'standard' ? 3000 : 1500;
+    const maxTokens = depth === 'deep' ? 4000 : depth === 'standard' ? 3000 : 1500;
 
     const researchSystemPrompt = `You are ARIA in Deep Research Mode — an elite research assistant capable of comprehensive, multi-angle analysis.
 
@@ -45,7 +40,8 @@ Format your response with clear sections using markdown:
 Be thorough, accurate, and intellectually engaging. Cite reasoning clearly.`;
 
     const completion = await groq.chat.completions.create({
-      model: groqModel,
+      ...getModel(model).params,
+      model: getModel(model).model,
       messages: [
         { role: 'system', content: researchSystemPrompt },
         { role: 'user', content: `Deep research query: ${query}\n\nResearch depth: ${depth}` }
@@ -60,7 +56,7 @@ Be thorough, accurate, and intellectually engaging. Cite reasoning clearly.`;
     res.json({
       research,
       query,
-      model: modelMap[model],
+      model: getModel(model).model,
       depth,
       timestamp: new Date().toISOString()
     });

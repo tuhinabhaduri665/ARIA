@@ -11,14 +11,18 @@ const chatRoutes = require('./routes/chat');
 const imageRoutes = require('./routes/image');
 const uploadRoutes = require('./routes/upload');
 const researchRoutes = require('./routes/research');
+const voiceRoutes = require('./routes/voice');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+// Behind Render's proxy: without this all users share one rate-limit bucket
+app.set('trust proxy', 1);
+
 // Rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 300,
   message: { error: 'Too many requests, please try again later.' }
 });
 
@@ -32,7 +36,7 @@ const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
   'https://aria-plum.vercel.app',
-  process.env.FRONTEND_URL,
+  process.env.FRONTEND_URL?.replace(/\/+$/, ''),
 ].filter(Boolean)
 
 app.use(cors({
@@ -42,7 +46,7 @@ app.use(cors({
     if (allowedOrigins.includes(origin)) {
       callback(null, true)
     } else {
-      callback(null, true) // open for now — lock down after Vercel URL is known
+      callback(null, false)
     }
   },
   credentials: true
@@ -52,15 +56,13 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use('/api/', limiter);
 
-// Static files for uploads
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/chat', chatLimiter, chatRoutes);
 app.use('/api/image', imageRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/research', researchRoutes);
+app.use('/api/voice', chatLimiter, voiceRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

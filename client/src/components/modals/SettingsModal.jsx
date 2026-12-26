@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { useStore } from '../../store/useStore'
 import clsx from 'clsx'
+import { speak } from '../../utils/speech'
 
 const MODELS = [
   { id: 'aria-lite',  label: 'ARIA Lite',  icon: Zap,          desc: 'Fast & efficient — everyday tasks, quick answers', color: 'from-slate-400 to-slate-500', badge: 'Fast' },
@@ -32,15 +33,9 @@ export default function SettingsModal({ onClose }) {
     return () => window.speechSynthesis?.removeEventListener('voiceschanged', load)
   }, [])
 
-  const testVoice = (voiceName) => {
-    window.speechSynthesis?.cancel()
-    const utter = new SpeechSynthesisUtterance('Hey there! I am ARIA, your intelligent assistant.')
-    const v = voices.find((v) => v.name === voiceName)
-    if (v) utter.voice = v
-    window.speechSynthesis?.speak(utter)
-  }
+  const testVoice = (voiceName) => speak('Hey there! I am ARIA, your intelligent assistant.', voiceName)
 
-  const maleVoices   = voices.filter((v) => /male|david|james|mark|richard|oliver|guy|zira/i.test(v.name) && !/female/i.test(v.name))
+  const maleVoices   = voices.filter((v) => /male|david|james|mark|richard|oliver|guy/i.test(v.name) && !/female/i.test(v.name))
   const femaleVoices = voices.filter((v) => /female|samantha|victoria|karen|moira|fiona|zira|linda|tessa/i.test(v.name))
   const otherVoices  = voices.filter((v) => !maleVoices.includes(v) && !femaleVoices.includes(v))
 

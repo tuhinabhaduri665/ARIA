@@ -9,7 +9,15 @@ import ImageModal    from '../components/modals/ImageModal'
 import ResearchModal from '../components/modals/ResearchModal'
 import { sendMessage, streamMessage, detectTone } from '../api/chat'
 import toast from 'react-hot-toast'
+import { speak, primeSpeech } from '../utils/speech'
 import { motion, AnimatePresence } from 'framer-motion'
+
+// What the model is told about an attachment
+const fileNote = (f) => {
+  if (!f.content) return ''
+  const label = f.isImage ? 'Description of the attached image' : 'Content of the attached file'
+  return `\n\n[${label} "${f.originalName}"]\n${f.content.slice(0, 4000)}`
+}
 
 export default function ChatPage() {
   const {
@@ -40,30 +48,19 @@ export default function ChatPage() {
   }, [activeConv?.messages, isTyping])
 
   const speakText = (text) => {
-    if (!voiceEnabled || !window.speechSynthesis) return
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text.replace(/[#*`]/g, ''))
-    const voices = window.speechSynthesis.getVoices()
-
-    if (selectedVoice) {
-      const v = voices.find((v) => v.name === selectedVoice)
-      if (v) utterance.voice = v
-    }
-    utterance.rate  = 1.0
-    utterance.pitch = 1.0
-    utterance.volume = 1.0
-    window.speechSynthesis.speak(utterance)
+    if (voiceEnabled) speak(text, selectedVoice)
   }
 
   const handleSend = async (content, attachedFile = null) => {
     if (!content.trim() && !attachedFile) return
     if (!activeConvId) return
+    if (voiceEnabled) primeSpeech() // must run during the click, before any await
 
     // Add user message
     const userMsg = {
       id: Date.now().toString(),
       role: 'user',
-      content: attachedFile
+      content: attachedFile && !attachedFile.generated
         ? `${content}\n\n📎 **Attached:** ${attachedFile.originalName}`
         : content,
       timestamp: new Date().toISOString(),
@@ -74,7 +71,8 @@ export default function ChatPage() {
     setStreamBuffer('')
 
     // Detect tone in auto mode
-    let tone = currentTone
+    let tone = mode === 'auto' ? currentTone : 'professional'
+    if (mode !== 'auto') setCurrentTone(tone)
     if (mode === 'auto') {
       try {
         const { data } = await detectTone(content)
@@ -86,8 +84,15 @@ export default function ChatPage() {
     // Build messages array for API
     const conv = useStore.getState().getActiveConversation()
     const messages = (conv?.messages || [])
-      .slice(-20)
-      .map((m) => ({ role: m.role, content: m.content }))
+      .slice(-20, -1) // the new message is appended to the payload below
+      .filter((m) => m.content)
+      .map((m, i, all) => ({
+        role: m.role,
+        // Keep the latest attachment readable for follow-up questions
+        content: m.file && i === all.map((x) => Boolean(x.file)).lastIndexOf(true)
+          ? m.content + fileNote(m.file)
+          : m.content
+      }))
 
     // Add placeholder for streaming
     const ariaMsg = {
@@ -99,14 +104,8 @@ export default function ChatPage() {
     }
     addMessage(activeConvId, ariaMsg)
 
-    // File context injection
-    let fileContext = ''
-    if (attachedFile?.content) {
-      fileContext = `\n\n[User attached file: "${attachedFile.originalName}"]\nFile content:\n${attachedFile.content.slice(0, 4000)}`
-    }
-
     const payload = {
-      messages: [...messages, { role: 'user', content: content + fileContext }],
+      messages: [...messages, { role: 'user', content: content + (attachedFile ? fileNote(attachedFile) : '') }],
       model: selectedModel,
       tone,
       mode,
@@ -161,6 +160,7 @@ export default function ChatPage() {
           isTyping={isTyping}
           theme={theme}
           bottomRef={bottomRef}
+          onSuggest={(s) => (s.includes('image') ? setShowImage(true) : handleSend(s))}
         />
 
         <ChatInput

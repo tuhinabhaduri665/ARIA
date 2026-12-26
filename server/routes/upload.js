@@ -1,86 +1,62 @@
 const express = require('express');
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
 const Groq = require('groq-sdk');
+const pdf = require('pdf-parse/lib/pdf-parse.js');
 const { authenticateToken } = require('../middleware/auth');
+const { getModel, VISION } = require('../models');
 
 const router = express.Router();
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
-// Ensure uploads directory exists
-const uploadsDir = path.join(__dirname, '../uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
-}
+// Browsers report unreliable MIME types for code files, so check the extension
+const IMAGES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp' };
+const TEXT = ['.txt', '.md', '.json', '.csv', '.js', '.jsx', '.ts', '.tsx', '.py', '.html', '.css', '.xml'];
+const extOf = (name) => path.extname(name).toLowerCase();
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadsDir),
-  filename: (req, file, cb) => {
-    const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, unique + path.extname(file.originalname));
+// Files stay in memory: nothing is written to disk or served back
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const ext = extOf(file.originalname);
+    if (IMAGES[ext] || ext === '.pdf' || TEXT.includes(ext)) cb(null, true);
+    else cb(new Error('File type not supported'), false);
   }
 });
 
-const fileFilter = (req, file, cb) => {
-  const allowed = [
-    'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-    'text/plain', 'text/markdown', 'application/json',
-    'application/pdf', 'text/csv',
-    'application/javascript', 'text/javascript',
-    'text/html', 'text/css', 'application/xml', 'text/xml'
-  ];
-  if (allowed.includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    cb(new Error('File type not supported'), false);
-  }
+const describeImage = async (buffer, mime) => {
+  if (buffer.length > 3 * 1024 * 1024) throw new Error('Image is too large (max 3MB)');
+  const r = await groq.chat.completions.create({
+    ...VISION.params,
+    model: VISION.model,
+    max_tokens: 1024,
+    messages: [{ role: 'user', content: [
+      { type: 'text', text: 'Describe this image in detail and transcribe any text in it.' },
+      { type: 'image_url', image_url: { url: `data:${mime};base64,${buffer.toString('base64')}` } }
+    ] }]
+  });
+  return r.choices[0]?.message?.content || '';
 };
 
-const upload = multer({
-  storage,
-  fileFilter,
-  limits: { fileSize: 20 * 1024 * 1024 } // 20MB
-});
-
-// Upload and analyze file
 router.post('/', authenticateToken, upload.single('file'), async (req, res) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
+    if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+    const { buffer, originalname, size } = req.file;
+    const ext = extOf(originalname);
+    const isImage = Boolean(IMAGES[ext]);
+
+    const content = isImage ? await describeImage(buffer, IMAGES[ext])
+      : ext === '.pdf' ? (await pdf(buffer)).text
+      : buffer.toString('utf8');
+
+    if (!content.trim()) {
+      return res.status(422).json({ error: 'No readable text found (scanned PDFs are not supported)' });
     }
-
-    const file = req.file;
-    const isImage = file.mimetype.startsWith('image/');
-    const fileUrl = `/uploads/${file.filename}`;
-    let analysisContext = '';
-
-    // For text-based files, read content
-    if (!isImage) {
-      try {
-        const content = fs.readFileSync(file.path, 'utf8');
-        analysisContext = content.slice(0, 8000); // First 8000 chars
-      } catch (e) {
-        analysisContext = '[Binary file — content not readable as text]';
-      }
-    }
-
-    res.json({
-      success: true,
-      file: {
-        originalName: file.originalname,
-        filename: file.filename,
-        mimetype: file.mimetype,
-        size: file.size,
-        url: fileUrl,
-        isImage,
-        content: analysisContext || null
-      }
-    });
-
+    res.json({ success: true, file: { originalName: originalname, size, isImage, content: content.slice(0, 8000) } });
   } catch (error) {
     console.error('Upload error:', error);
-    res.status(500).json({ error: error.message || 'Upload failed' });
+    res.status(500).json({ error: 'Could not read that file' });
   }
 });
 
@@ -89,14 +65,6 @@ router.post('/analyze', authenticateToken, async (req, res) => {
   try {
     const { fileContent, fileName, fileType, userPrompt, model = 'aria-pro' } = req.body;
 
-    const modelMap = {
-      'aria-lite':  'openai/gpt-oss-20b',
-      'aria-pro':   'openai/gpt-oss-120b',
-      'aria-ultra': 'qwen/qwen3.8-27b',
-      'aria-omega': 'openai/gpt-oss-120b'
-    };
-
-    const groqModel = modelMap[model] || 'openai/gpt-oss-120b';
 
     const systemPrompt = `You are ARIA, an intelligent file analyzer. Analyze the provided file content and respond to the user's request about it. Be thorough, insightful, and helpful.`;
 
@@ -105,7 +73,8 @@ router.post('/analyze', authenticateToken, async (req, res) => {
       : `Please analyze this file: "${fileName}" (${fileType})\n\nContent:\n${fileContent}\n\nProvide a comprehensive summary and any key insights.`;
 
     const completion = await groq.chat.completions.create({
-      model: groqModel,
+      ...getModel(model).params,
+      model: getModel(model).model,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userMessage }
@@ -123,5 +92,8 @@ router.post('/analyze', authenticateToken, async (req, res) => {
     res.status(500).json({ error: 'Analysis failed' });
   }
 });
+
+// Return upload errors as JSON so the client can show them
+router.use((err, req, res, next) => res.status(400).json({ error: err.message || 'Upload failed' }));
 
 module.exports = router;

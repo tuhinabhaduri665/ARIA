@@ -2,37 +2,35 @@ const express = require('express');
 const Groq = require('groq-sdk');
 const { authenticateToken } = require('../middleware/auth');
 
+const { getModel } = require('../models');
+
 const router = express.Router();
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
-// ARIA model configurations — updated June 2026
+// ARIA personas — model IDs live in ../models.js
 const ARIA_MODELS = {
   'aria-lite': {
-    model: 'openai/gpt-oss-20b',
     label: 'ARIA Lite',
     description: 'Fast & efficient for everyday tasks',
     maxTokens: 1024,
     systemBoost: ''
   },
   'aria-pro': {
-    model: 'openai/gpt-oss-120b',
     label: 'ARIA Pro',
     description: 'Balanced power for complex conversations',
     maxTokens: 2048,
     systemBoost: 'You are highly capable of nuanced reasoning and deep analysis. '
   },
   'aria-ultra': {
-    model: 'qwen/qwen3.8-27b',
     label: 'ARIA Ultra',
     description: 'Deep reasoning with extended context',
     maxTokens: 4096,
     systemBoost: 'You excel at multi-step reasoning, long-form analysis, and detailed explanations. '
   },
   'aria-omega': {
-    model: 'openai/gpt-oss-120b',
     label: 'ARIA Omega',
     description: 'Cutting-edge intelligence for elite tasks',
-    maxTokens: 8192,
+    maxTokens: 4096,
     systemBoost: 'You are the most advanced version of ARIA with superior reasoning, creativity, and emotional intelligence. You provide elite-level responses that are deeply insightful, perfectly calibrated to the user\'s tone and needs. '
   }
 };
@@ -114,7 +112,8 @@ router.post('/', authenticateToken, async (req, res) => {
     ];
 
     const completion = await groq.chat.completions.create({
-      model: modelConfig.model,
+      ...getModel(model).params,
+      model: getModel(model).model,
       messages: groqMessages,
       max_tokens: modelConfig.maxTokens,
       temperature: tone === 'professional' ? 0.3 : tone === 'romantic' || tone === 'friendly' ? 0.9 : 0.7,
@@ -168,7 +167,8 @@ router.post('/stream', authenticateToken, async (req, res) => {
     ];
 
     const stream = await groq.chat.completions.create({
-      model: modelConfig.model,
+      ...getModel(model).params,
+      model: getModel(model).model,
       messages: groqMessages,
       max_tokens: modelConfig.maxTokens,
       temperature: tone === 'professional' ? 0.3 : 0.75,
@@ -199,7 +199,8 @@ router.post('/detect-tone', authenticateToken, async (req, res) => {
     if (!message) return res.json({ tone: 'casual' });
 
     const completion = await groq.chat.completions.create({
-      model: 'llama-3.1-8b-instant',
+      ...getModel('aria-lite').params,
+      model: getModel('aria-lite').model,
       messages: [
         {
           role: 'system',
@@ -207,7 +208,7 @@ router.post('/detect-tone', authenticateToken, async (req, res) => {
         },
         { role: 'user', content: message }
       ],
-      max_tokens: 10,
+      max_tokens: 200, // reasoning tokens count toward this
       temperature: 0.1
     });
 
@@ -216,6 +217,7 @@ router.post('/detect-tone', authenticateToken, async (req, res) => {
     res.json({ tone: validTones.includes(tone) ? tone : 'casual' });
 
   } catch (error) {
+    console.error('Tone detection error:', error);
     res.json({ tone: 'casual' });
   }
 });

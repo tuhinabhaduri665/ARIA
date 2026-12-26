@@ -1,7 +1,11 @@
 import axios from 'axios'
+import { useStore } from '../store/useStore'
+
+// Tolerates a trailing slash or /api in VITE_API_URL
+export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '').replace(/\/api$/, '')
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : '/api',
+  baseURL: `${API_BASE}/api`,
   timeout: 60000,
 })
 
@@ -23,8 +27,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
-      localStorage.removeItem('aria-storage')
+    // A 401 from login is just a wrong password: let the page show it
+    if (err.response?.status === 401 && !err.config?.url?.startsWith('/auth/login')) {
+      useStore.setState({ token: null }) // keeps saved chats
       window.location.href = '/login'
     }
     return Promise.reject(err)

@@ -7,7 +7,12 @@ export const useStore = create(
       // Auth
       user: null,
       token: null,
-      setAuth: (user, token) => set({ user, token }),
+      setAuth: (user, token) =>
+        set((state) =>
+          state.user && state.user.id !== user.id
+            ? { user, token, conversations: [], activeConvId: null } // don't show another user's chats
+            : { user, token }
+        ),
       updatePreferences: (prefs) =>
         set((state) => ({
           user: state.user ? { ...state.user, preferences: { ...state.user.preferences, ...prefs } } : state.user

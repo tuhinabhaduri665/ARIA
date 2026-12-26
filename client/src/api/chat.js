@@ -1,4 +1,6 @@
-import api from './client'
+import api, { API_BASE } from './client'
+
+export const transcribe = (formData) => api.post('/voice/transcribe', formData)
 
 export const sendMessage = (payload) => api.post('/chat', payload)
 export const detectTone  = (message) => api.post('/chat/detect-tone', { message })
@@ -17,7 +19,7 @@ export const streamMessage = async (payload, onChunk, onDone) => {
     try { token = JSON.parse(stored)?.state?.token || '' } catch {}
   }
 
-  const baseURL = import.meta.env.VITE_API_URL || ''
+  const baseURL = API_BASE
   const response = await fetch(`${baseURL}/api/chat/stream`, {
     method: 'POST',
     headers: {
@@ -32,22 +34,27 @@ export const streamMessage = async (payload, onChunk, onDone) => {
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
 
+  let buffer = ''
+
   while (true) {
     const { done, value } = await reader.read()
     if (done) break
 
-    const text = decoder.decode(value)
-    const lines = text.split('\n').filter((l) => l.startsWith('data: '))
+    // A network chunk can end mid-line, so keep the unfinished part
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop()
 
     for (const line of lines) {
-      try {
-        const data = JSON.parse(line.slice(6))
-        if (data.done) {
-          onDone()
-          return
-        }
-        if (data.content) onChunk(data.content)
-      } catch {}
+      if (!line.startsWith('data: ')) continue
+      let data
+      try { data = JSON.parse(line.slice(6)) } catch { continue }
+      if (data.error) throw new Error(data.error)
+      if (data.done) {
+        onDone()
+        return
+      }
+      if (data.content) onChunk(data.content)
     }
   }
   onDone()
