@@ -85,6 +85,20 @@ IMPORTANT RULES:
 4. In ${mode === 'auto' ? 'auto' : 'manual'} mode, calibrate response length and depth to exactly what the moment calls for`;
 };
 
+// Groq's free tier rejects a request when input + max_tokens exceeds 8000.
+// Drop the oldest messages until it fits (about 3 characters per token).
+const fitHistory = (systemPrompt, messages, maxTokens) => {
+  let room = (7000 - maxTokens) * 3 - systemPrompt.length;
+  const kept = [];
+  for (const { role, content } of messages.slice(-20).reverse()) {
+    const text = String(content);
+    if (kept.length && text.length > room) break;
+    kept.unshift({ role, content: text.slice(0, Math.max(room, 0)) });
+    room -= text.length;
+  }
+  return [{ role: 'system', content: systemPrompt }, ...kept];
+};
+
 // Chat endpoint
 router.post('/', authenticateToken, async (req, res) => {
   try {
@@ -106,10 +120,7 @@ router.post('/', authenticateToken, async (req, res) => {
       });
     }
 
-    const groqMessages = [
-      { role: 'system', content: systemPrompt },
-      ...messages.slice(-20) // Keep last 20 messages for context
-    ];
+    const groqMessages = fitHistory(systemPrompt, messages, modelConfig.maxTokens);
 
     const completion = await groq.chat.completions.create({
       ...getModel(model).params,
@@ -161,10 +172,7 @@ router.post('/stream', authenticateToken, async (req, res) => {
       return res.end();
     }
 
-    const groqMessages = [
-      { role: 'system', content: systemPrompt },
-      ...messages.slice(-20)
-    ];
+    const groqMessages = fitHistory(systemPrompt, messages, modelConfig.maxTokens);
 
     const stream = await groq.chat.completions.create({
       ...getModel(model).params,
