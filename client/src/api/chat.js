@@ -9,7 +9,7 @@ export const uploadFile  = (formData) => api.post('/upload', formData, {
   headers: { 'Content-Type': 'multipart/form-data' }
 })
 export const analyzeFile = (payload) => api.post('/upload/analyze', payload)
-export const deepResearch = (payload) => api.post('/research', payload)
+export const deepResearch = (payload) => api.post('/research', payload, { timeout: 180000 }) // search + write + check
 
 // Streaming chat — returns an EventSource-style fetch stream
 export const streamMessage = async (payload, onChunk, onDone) => {
