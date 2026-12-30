@@ -212,7 +212,7 @@ router.post('/detect-tone', authenticateToken, async (req, res) => {
       messages: [
         {
           role: 'system',
-          content: 'You are a tone analyzer. Analyze the user message and respond with ONLY one word from this list: friendly, romantic, sad, angry, professional, casual, curious, rude. No explanation, just the single word.'
+          content: 'You are a tone analyzer. Analyze the user message and respond with ONLY one word from this list: friendly, romantic, sad, angry, professional, casual, curious, rude. Use rude ONLY for abuse, slurs, obscenity or insults aimed at someone. Asking for sarcasm, a roast, jokes or slang is casual, and so is swearing out of frustration (then use angry). No explanation, just the single word.'
         },
         { role: 'user', content: message }
       ],
