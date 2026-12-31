@@ -46,6 +46,7 @@ DATABASE_URL=postgres://...          # required in production
 BREVO_API_KEY=...                    # password reset email
 EMAIL_FROM=your_verified_sender@example.com
 FRONTEND_URL=http://localhost:5173   # your live frontend URL in production
+TAVILY_API_KEY=tvly-...
 ```
 
 ### 4. Start ARIA
@@ -136,7 +137,6 @@ In **Auto Mode**, ARIA detects your tone and adapts:
 | 9 | Users behind the proxy shared one rate limit | Proxy trusted, so limits are per user IP |
 | 10 | Suggestion chips did nothing | Wired up |
 | 11 | Image previews broke in production; PDFs read as garbage | Previews use the API URL; PDFs rejected with a message |
-
 | 12 | Accounts vanished when the server slept or redeployed | Postgres via `DATABASE_URL` |
 | 13 | No way to recover a password | Emailed single-use reset link, 15 minute expiry |
 | 14 | Image generation needed an API key | Server-side proxy holds the key |
@@ -145,6 +145,13 @@ In **Auto Mode**, ARIA detects your tone and adapts:
 
 ### Known limitations
 - Scanned PDFs have no readable text, and only the first 8000 characters of a file are read.
+- Uploads are limited to 10 MB, and images to 3 MB.
+- Only the last 20 messages are sent to the model. Older or very long messages may be trimmed without notice.
+- Tone detection can misread a message, including wrongly declining it as rude.
 - Manual mode has no tone picker.
+- Deep Research reads short excerpts from up to 8 web sources, not full pages. Its cross-check is automated and can miss errors.
+- Safety checks on image generation and Deep Research can block harmless requests or miss harmful ones.
+- There is no age verification or email verification at sign-up.
+- ARIA is not a substitute for professional or crisis support.
 - Anyone with a generated image's link can view it.
-- Groq's free tier has tight token and daily request limits.
+- Free tiers (Groq, Tavily, Render) have usage limits, and the server may take about a minute to wake after being idle.
